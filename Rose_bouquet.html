@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nineteen Roses — For You</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #070405;
+      --gold-soft: #e2be86;
+      --crimson-glow: rgba(190, 26, 48, 0.32);
+      --glass-border: rgba(226, 190, 134, 0.24);
+      --text-main: #f5ede8;
+      --text-muted: #b8a8a2;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 38%, #1d0c11 0%, #0d0608 52%, #050304 100%);
+      color: var(--text-main);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    .font-serif-editorial {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+    }
+
+    /* Subtle Ambient Vignette */
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(circle at 50% 45%, transparent 48%, rgba(3, 1, 2, 0.72) 100%);
+    }
+
+    /* Silent Indicator for Locked 19th Rose */
+    .silent-pulse {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.92);
+      z-index: 12;
+      pointer-events: none;
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.5rem;
+      letter-spacing: 0.45em;
+      color: rgba(212, 185, 178, 0.78);
+      opacity: 0;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .silent-pulse.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    /* Glassmorphic Reflection Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(4, 2, 3, 0.64);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.42s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .letter-card {
+      position: relative;
+      width: 100%;
+      max-width: 490px;
+      background: linear-gradient(165deg, rgba(24, 14, 17, 0.94) 0%, rgba(12, 7, 9, 0.96) 100%);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 34px 28px 28px;
+      box-shadow:
+        0 28px 70px rgba(0, 0, 0, 0.85),
+        0 0 40px var(--crimson-glow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transform: translateY(16px) scale(0.97);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      text-align: center;
+    }
+
+    .modal-backdrop.open .letter-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .letter-card.thirsty-theme {
+      border-color: rgba(186, 152, 158, 0.32);
+      box-shadow:
+        0 28px 75px rgba(0, 0, 0, 0.9),
+        0 0 38px rgba(110, 48, 58, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+  </style>
+
+  <!-- Three.js ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D WebGL Canvas Container -->
+  <div id="canvas-container"></div>
+  <div class="vignette"></div>
+
+  <!-- Minimal Top Header & Progress Counter -->
+  <header class="fixed top-0 left-0 right-0 z-10 px-5 py-5 sm:px-7 sm:py-6 flex items-center justify-between pointer-events-none">
+    <div class="font-serif-editorial text-xl sm:text-2xl font-medium tracking-[0.14em] uppercase text-[#e2be86]/90">
+      Nineteen Roses
+    </div>
+    <div
+      id="progress-pill"
+      class="pointer-events-auto bg-[#100a0c]/75 border border-[#e2be86]/25 backdrop-blur-md px-4 py-1.5 rounded-full text-xs tracking-[0.08em] text-[#b8a8a2] flex items-center gap-2 transition-all duration-500"
+    >
+      <span id="progress-dot" class="w-1.5 h-1.5 rounded-full bg-[#c8233c] shadow-[0_0_8px_#c8233c] transition-all duration-500"></span>
+      <span id="progress-text">0 / 18 Read</span>
+    </div>
+  </header>
+
+  <!-- Silent Lock Pulse Indicator -->
+  <div class="silent-pulse" id="silent-pulse">&bull; &bull; &bull;</div>
+
+  <!-- Bottom Subtle Guidance & Hover Status -->
+  <footer class="fixed bottom-5 left-1/2 -translate-x-1/2 z-10 pointer-events-none text-center w-[92%] max-w-md flex flex-col items-center gap-1.5">
+    <div
+      id="hover-badge"
+      class="opacity-0 transition-opacity duration-300 bg-[#120a0d]/80 border border-[#e2be86]/25 backdrop-blur-md px-3.5 py-1 rounded-full text-[11px] tracking-[0.1em] uppercase text-[#e2be86]"
+    >
+      Rose I &middot; Unread
+    </div>
+    <p
+      id="hint-text"
+      class="font-serif-editorial italic text-base sm:text-lg tracking-[0.04em] text-[#ebded8]/65 transition-opacity duration-500"
+    >
+      Touch any crimson rose to read what it holds for you.
+    </p>
+  </footer>
+
+  <!-- Reflection & Cliffhanger Modal -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="letter-card" id="letter-card">
+      <div id="card-eyebrow" class="text-[11px] tracking-[0.24em] uppercase text-[#e2be86]/85 mb-2.5">
+        Rose I
+      </div>
+      <h2 id="card-title" class="font-serif-editorial text-2xl sm:text-3xl font-medium leading-tight text-[#fff7f3] mb-4">
+        Title
+      </h2>
+      <div class="w-12 h-[1px] bg-gradient-to-r from-transparent via-[#e2be86] to-transparent mx-auto mb-5 opacity-65"></div>
+      <p id="card-body" class="font-serif-editorial text-lg sm:text-xl leading-relaxed text-[#eadfd9] mb-6">
+        Message
+      </p>
+
+      <div class="flex flex-col items-center gap-3">
+        <!-- Repeatable Single-Drop Watering Action for the 19th Bowed Rose -->
+        <button
+          id="btn-water"
+          type="button"
+          class="hidden items-center justify-center gap-2 bg-gradient-to-br from-[#8ec3e0]/20 to-[#e2be86]/15 hover:from-[#8ec3e0]/30 hover:to-[#e2be86]/25 active:scale-[0.97] border border-[#a8d6ee]/45 hover:border-[#bce4f8]/75 text-[#e4f3fb] px-5 py-2.5 rounded-full text-xs sm:text-sm tracking-[0.06em] cursor-pointer transition-all duration-300"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path>
+          </svg>
+          <span>Offer a drop of water</span>
+        </button>
+
+        <div id="water-counter" class="hidden font-serif-editorial italic text-base text-[#c4e0ee]/80 min-h-[1.4em]"></div>
+
+        <button
+          id="btn-close"
+          type="button"
+          class="bg-transparent hover:border-[#e2be86] text-[#b8a8a2] hover:text-[#e2be86] border border-white/15 px-6 py-2.5 rounded-full text-xs tracking-[0.12em] uppercase cursor-pointer transition-all duration-300"
+        >
+          Return to Bouquet
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    /**
+     * =========================================================================
+     * 1. REFLECTION MESSAGES (18 Vibrant Roses + 19th Silent Cliffhanger Rose)
+     * =========================================================================
+     */
+    const ROSE_MESSAGES = [
+      {
+        eyebrow: "Rose I",
+        title: "The First Spark",
+        body: "Some people walk into a room and change the temperature without saying a word. From the very beginning, there was something about your presence that made everything around you feel alive."
+      },
+      {
+        eyebrow: "Rose II",
+        title: "Your Eyes",
+        body: "I still catch myself getting lost in the warmth of your eyes—the way they soften when you are genuinely happy, and how they hold a whole world behind them even when you are quiet."
+      },
+      {
+        eyebrow: "Rose III",
+        title: "The Small Things You Remember",
+        body: "You notice details most people walk right past. The way you remember little things I mentioned in passing has always meant more to me than any grand speech ever could."
+      },
+      {
+        eyebrow: "Rose IV",
+        title: "Quiet Moments Together",
+        body: "My favorite memories with you aren't the loud ones—they are the ordinary minutes when nothing special was happening, yet being next to you felt like the easiest place in the world to be."
+      },
+      {
+        eyebrow: "Rose V",
+        title: "Your Strength",
+        body: "You carry so much on your shoulders without asking anyone to lighten the load. Even on days when you feel tired, the resilience in you is something I deeply admire."
+      },
+      {
+        eyebrow: "Rose VI",
+        title: "A Promise Kept Close",
+        body: "When I chose a ring for you, it wasn't just jewelry—it was my way of leaving a piece of my heart where you could feel it every single day, even when we are apart."
+      },
+      {
+        eyebrow: "Rose VII",
+        title: "The Sound of Your Voice",
+        body: "No matter how heavy or chaotic a day gets, hearing your voice has a way of slowing the noise down in an instant."
+      },
+      {
+        eyebrow: "Rose VIII",
+        title: "The Way You Laugh",
+        body: "When you laugh without holding back, everything heavy in the room disappears. Being the reason behind even a second of that smile is something I will always treasure."
+      },
+      {
+        eyebrow: "Rose IX",
+        title: "Coffee & Conversations",
+        body: "Even a simple cup of coffee feels different when it is shared with you—like time pauses just long enough for the rest of the world to fade into the background."
+      },
+      {
+        eyebrow: "Rose X",
+        title: "Where I Stand",
+        body: "If you ever wonder how deeply you matter to me, look at every single rose here. My feelings for you have never been half-hearted—not for a single day."
+      },
+      {
+        eyebrow: "Rose XI",
+        title: "Your Fierce Heart",
+        body: "You feel things intensely, and you protect your heart fiercely. I have always respected that fire in you, even when you keep your guard up high."
+      },
+      {
+        eyebrow: "Rose XII",
+        title: "Unspoken Care",
+        body: "Even in the quietest stretches, I have never stopped wishing for your peace, your happiness, and every good thing life can bring to your door."
+      },
+      {
+        eyebrow: "Rose XIII",
+        title: "The Way You Shine",
+        body: "You don't even realize how effortlessly you stand out. You don't have to try to be unforgettable—you simply are."
+      },
+      {
+        eyebrow: "Rose XIV",
+        title: "No Need to Pretend",
+        body: "With me, you never have to wear armor or pretend everything is fine when it isn't. You have always been enough just as you are."
+      },
+      {
+        eyebrow: "Rose XV",
+        title: "Every Shared Step",
+        body: "Looking back at every path we have crossed, every conversation, and every small gesture—none of it was ever ordinary to me."
+      },
+      {
+        eyebrow: "Rose XVI",
+        title: "Patience",
+        body: "Real care doesn't rush or demand. Sometimes it simply stands still, holding space for the person it loves."
+      },
+      {
+        eyebrow: "Rose XVII",
+        title: "If You Ever Doubt",
+        body: "If there is ever a moment when you wonder whether someone truly saw the real you—not just the surface, but everything underneath—remember this bouquet."
+      },
+      {
+        eyebrow: "Rose XVIII",
+        title: "All Eighteen",
+        body: "Every single red rose here was placed for one simple truth: you were loved honestly, deeply, and without condition."
+      },
+      {
+        eyebrow: "Rose XIX",
+        title: "The Quiet One",
+        body: "I gave you eighteen roses to show you everything you are to me. This nineteenth one is just me—quiet, waiting, and wondering whether it still has a place to bloom, or if it has already given all it had left.",
+        isThirsty: true
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 2. THREE.JS SCENE, STUDIO LIGHTING & ORBIT CONTROLS
+     * =========================================================================
+     */
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x090406, 0.042);
+
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+    const defaultCamPos = new THREE.Vector3(0, 2.35, 7.6);
+    const defaultTarget = new THREE.Vector3(0, 1.35, 0);
+    camera.position.copy(defaultCamPos);
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance'
+      });
+    } catch (err) {
+      container.innerHTML = '<div class="h-full w-full flex items-center justify-center text-sm text-[#e2be86]/80 px-6 text-center">WebGL could not be initialized in this browser view.</div>';
+      throw err;
+    }
+
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 3.6;
+    controls.maxDistance = 12.5;
+    controls.maxPolarAngle = Math.PI * 0.62;
+    controls.minPolarAngle = Math.PI * 0.12;
+    controls.target.copy(defaultTarget);
+
+    // Studio Lighting Setup
+    const ambientLight = new THREE.AmbientLight(0x3a1c22, 1.35);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.SpotLight(0xfff0e4, 42);
+    keyLight.position.set(3.5, 7.5, 5.2);
+    keyLight.angle = Math.PI / 4;
+    keyLight.penumbra = 0.65;
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.PointLight(0xd92648, 16, 14);
+    rimLight.position.set(-3.8, 3.8, -3.5);
+    scene.add(rimLight);
+
+    const warmUnderGlow = new THREE.PointLight(0xe2be86, 6.5, 10);
+    warmUnderGlow.position.set(0.8, 0.5, 2.8);
+    scene.add(warmUnderGlow);
+
+    /**
+     * =========================================================================
+     * 3. SOFT RADIAL GLOW TEXTURE & PROCEDURAL SCULPTED 3D ROSE GEOMETRY
+     * =========================================================================
+     */
+    function createGlowTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+      grad.addColorStop(0, 'rgba(255, 224, 165, 0.95)');
+      grad.addColorStop(0.35, 'rgba(226, 176, 110, 0.45)');
+      grad.addColorStop(0.7, 'rgba(190, 56, 78, 0.14)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(canvas);
+    }
+
+    const readHaloTexture = createGlowTexture();
+
+    function createPetalGeometry(width, height, curl, cup) {
+      const segU = 14;
+      const segV = 16;
+      const geom = new THREE.PlaneGeometry(width, height, segU, segV);
+      const pos = geom.attributes.position;
+
+      for (let i = 0; i < pos.count; i++) {
+        const u = (pos.getX(i) / width) + 0.5;
+        const v = (pos.getY(i) / height) + 0.5;
+
+        const taper = Math.sin(Math.pow(v, 0.72) * Math.PI);
+        const topNotch = 1.0 - 0.08 * Math.pow(Math.abs(u - 0.5) * 2, 2) * Math.pow(v, 3);
+        const x = (u - 0.5) * width * (0.32 + 0.78 * taper) * topNotch;
+        const y = v * height;
+
+        const radial = Math.sin(u * Math.PI);
+        const zCup = Math.sin(v * Math.PI) * cup * (0.4 + 0.6 * radial);
+        const zCurl = -Math.pow(v, 2.6) * curl * (0.35 + 0.65 * Math.pow(Math.abs(u - 0.5) * 2, 1.4));
+
+        pos.setXYZ(i, x, y, zCup + zCurl);
+      }
+
+      geom.computeVertexNormals();
+      return geom;
+    }
+
+    function createLeafGeometry() {
+      const geom = new THREE.PlaneGeometry(0.46, 0.78, 8, 12);
+      const pos = geom.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const u = (pos.getX(i) / 0.46) + 0.5;
+        const v = (pos.getY(i) / 0.78) + 0.5;
+        const widthProfile = Math.sin(Math.pow(v, 0.75) * Math.PI);
+        const serration = 1 + 0.06 * Math.sin(v * Math.PI * 10);
+        const x = (u - 0.5) * 0.46 * widthProfile * serration;
+        const y = v * 0.78;
+        const z = -Math.pow(v, 1.8) * 0.14 + Math.abs(u - 0.5) * 0.08;
+        pos.setXYZ(i, x, y, z);
+      }
+      geom.computeVertexNormals();
+      return geom;
+    }
+
+    const sharedLeafGeom = createLeafGeometry();
+
+    const crimsonBaseMat = new THREE.MeshPhysicalMaterial({
+      color: 0x9e0b22,
+      emissive: 0x1e0206,
+      roughness: 0.58,
+      metalness: 0.02,
+      sheen: 0.85,
+      sheenRoughness: 0.45,
+      sheenColor: new THREE.Color(0xff4d6d),
+      side: THREE.DoubleSide
+    });
+
+    const thirstyMat = new THREE.MeshPhysicalMaterial({
+      color: 0x5c232b,
+      emissive: 0x120608,
+      roughness: 0.84,
+      metalness: 0.0,
+      sheen: 0.28,
+      sheenRoughness: 0.75,
+      sheenColor: new THREE.Color(0x9e6b70),
+      side: THREE.DoubleSide
+    });
+
+    const stemMat = new THREE.MeshStandardMaterial({
+      color: 0x1b3b1e,
+      roughness: 0.68
+    });
+
+    const thirstyStemMat = new THREE.MeshStandardMaterial({
+      color: 0x3b3822,
+      roughness: 0.82
+    });
+
+    const leafMat = new THREE.MeshStandardMaterial({
+      color: 0x17361b,
+      roughness: 0.52,
+      metalness: 0.04,
+      side: THREE.DoubleSide
+    });
+
+    const dewMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe6f7ff,
+      emissive: 0x163244,
+      roughness: 0.04,
+      metalness: 0.0,
+      transmission: 0.86,
+      ior: 1.33,
+      transparent: true,
+      opacity: 0.96
+    });
+
+    const goldenGlintMat = new THREE.MeshBasicMaterial({
+      color: 0xffe4a8,
+      transparent: true,
+      opacity: 0.0
+    });
+
+    function buildRose(index, isThirsty) {
+      const roseRoot = new THREE.Group();
+      const headGroup = new THREE.Group();
+      const petalMat = (isThirsty ? thirstyMat : crimsonBaseMat).clone();
+
+      const tiers = [
+        { count: 3, radius: 0.05, w: 0.24, h: 0.34, tilt: 0.14, curl: 0.03, cup: 0.09, y: 0.02 },
+        { count: 5, radius: 0.10, w: 0.34, h: 0.42, tilt: 0.34, curl: 0.08, cup: 0.13, y: 0.01 },
+        { count: 6, radius: 0.15, w: 0.44, h: 0.48, tilt: 0.58, curl: 0.14, cup: 0.16, y: 0.00 },
+        { count: 7, radius: 0.20, w: 0.52, h: 0.52, tilt: 0.84, curl: 0.20, cup: 0.17, y: -0.02 },
+        { count: 7, radius: 0.24, w: 0.58, h: 0.54, tilt: 1.08, curl: 0.26, cup: 0.16, y: -0.04 }
+      ];
+
+      tiers.forEach((t, tIdx) => {
+        const geom = createPetalGeometry(
+          t.w * (isThirsty ? 0.88 : 1.0),
+          t.h * (isThirsty ? 0.92 : 1.0),
+          isThirsty ? t.curl * 1.45 : t.curl,
+          isThirsty ? t.cup * 1.25 : t.cup
+        );
+
+        for (let p = 0; p < t.count; p++) {
+          const angle = (p / t.count) * Math.PI * 2 + tIdx * 0.65;
+          const pivot = new THREE.Group();
+          pivot.rotation.y = angle;
+
+          const mesh = new THREE.Mesh(geom, petalMat);
+          mesh.position.set(0, t.y, t.radius);
+          mesh.rotation.x = isThirsty ? t.tilt * 0.76 : t.tilt;
+          mesh.castShadow = true;
+          mesh.receiveShadow = true;
+          mesh.userData.roseIndex = index;
+
+          pivot.add(mesh);
+          headGroup.add(pivot);
+        }
+      });
+
+      // Calyx sepals beneath bloom
+      for (let s = 0; s < 5; s++) {
+        const sepal = new THREE.Mesh(sharedLeafGeom, isThirsty ? thirstyStemMat : leafMat);
+        sepal.scale.set(0.35, 0.42, 0.35);
+        const a = (s / 5) * Math.PI * 2;
+        sepal.position.set(Math.sin(a) * 0.08, -0.03, Math.cos(a) * 0.08);
+        sepal.rotation.y = a;
+        sepal.rotation.x = isThirsty ? 1.85 : 1.38;
+        headGroup.add(sepal);
+      }
+
+      // Dewdrops on alternating vibrant roses
+      if (!isThirsty && index % 2 === 0) {
+        const dew = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 10), dewMat);
+        dew.position.set(0.16, 0.24, 0.26);
+        headGroup.add(dew);
+      }
+
+      // Golden-Rose Read Halo Sprite & Inner Starlight Glint (only used on the 18 red roses)
+      const haloMat = new THREE.SpriteMaterial({
+        map: readHaloTexture,
+        color: 0xffd699,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const haloSprite = new THREE.Sprite(haloMat);
+      haloSprite.scale.set(0.95, 0.95, 1);
+      haloSprite.position.set(0, 0.22, 0);
+      headGroup.add(haloSprite);
+
+      const glintMesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.042, 0),
+        goldenGlintMat.clone()
+      );
+      glintMesh.position.set(0, 0.34, 0);
+      headGroup.add(glintMesh);
+
+      // Generous raycast hit sphere for easy mobile & desktop tapping
+      const hitMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.46, 12, 12),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitMesh.position.set(0, 0.18, 0);
+      hitMesh.userData.roseIndex = index;
+      headGroup.add(hitMesh);
+
+      roseRoot.add(headGroup);
+
+      return {
+        root: roseRoot,
+        head: headGroup,
+        material: petalMat,
+        haloSprite,
+        glintMesh,
+        isThirsty,
+        read: false,
+        trembleTime: 0
+      };
+    }
+
+    /**
+     * =========================================================================
+     * 4. BOUQUET ARRANGEMENT (18 Dome Roses + 1 Bowed 19th Rose + Ribbon Wrap)
+     * =========================================================================
+     */
+    const bouquetGroup = new THREE.Group();
+    scene.add(bouquetGroup);
+
+    const roses = [];
+    const clickableMeshes = [];
+
+    const ringConfigs = [
+      { count: 1, radius: 0.00, height: 2.52, tiltOut: 0.04 },
+      { count: 6, radius: 0.68, height: 2.34, tiltOut: 0.26 },
+      { count: 11, radius: 1.28, height: 2.02, tiltOut: 0.50 }
+    ];
+
+    let idx = 0;
+    ringConfigs.forEach((ring, rIdx) => {
+      for (let i = 0; i < ring.count; i++) {
+        const angle = ring.count === 1 ? 0 : (i / ring.count) * Math.PI * 2 + rIdx * 0.42;
+        const topPos = new THREE.Vector3(
+          Math.sin(angle) * ring.radius,
+          ring.height,
+          Math.cos(angle) * ring.radius
+        );
+        const basePos = new THREE.Vector3(
+          Math.sin(angle) * 0.14,
+          -0.85,
+          Math.cos(angle) * 0.14
+        );
+
+        const roseObj = buildRose(idx, false);
+        roseObj.root.position.copy(topPos);
+        roseObj.root.rotation.y = angle;
+        roseObj.root.rotation.x = ring.tiltOut;
+        roseObj.baseRotX = ring.tiltOut;
+        roseObj.baseRotZ = 0;
+        roseObj.phase = idx * 0.73;
+
+        const midPoint = new THREE.Vector3().lerpVectors(basePos, topPos, 0.52);
+        midPoint.x *= 0.72;
+        midPoint.z *= 0.72;
+        const curve = new THREE.CatmullRomCurve3([basePos, midPoint, topPos]);
+        const stemMesh = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 16, 0.032, 8, false),
+          stemMat
+        );
+        bouquetGroup.add(stemMesh);
+
+        // Thorns along upper stem
+        for (let th = 0; th < 2; th++) {
+          const thornPt = curve.getPoint(0.45 + th * 0.28);
+          const thorn = new THREE.Mesh(
+            new THREE.ConeGeometry(0.015, 0.055, 6),
+            stemMat
+          );
+          thorn.position.copy(thornPt);
+          thorn.rotation.y = angle + th * 2.1;
+          thorn.rotation.z = 1.05;
+          bouquetGroup.add(thorn);
+        }
+
+        if (rIdx >= 1 && i % 2 === 0) {
+          const leafPivot = new THREE.Group();
+          const leafPt = curve.getPoint(0.62);
+          leafPivot.position.copy(leafPt);
+          leafPivot.rotation.y = angle + 0.4;
+          leafPivot.rotation.x = 0.85;
+          const leafMesh = new THREE.Mesh(sharedLeafGeom, leafMat);
+          leafPivot.add(leafMesh);
+          bouquetGroup.add(leafPivot);
+        }
+
+        bouquetGroup.add(roseObj.root);
+        roseObj.root.traverse((child) => {
+          if (child.isMesh && child.userData.roseIndex !== undefined) {
+            clickableMeshes.push(child);
+          }
+        });
+
+        roses.push(roseObj);
+        idx++;
+      }
+    });
+
+    // 19th Bowed, Thirsty Rose in Front-Right (never turns golden, never straightens or heals)
+    const thirstyIndex = 18;
+    const thirstyTop = new THREE.Vector3(1.12, 1.38, 1.32);
+    const thirstyBase = new THREE.Vector3(0.16, -0.85, 0.18);
+    const thirstyArc = new THREE.Vector3(0.76, 1.62, 0.88);
+
+    const thirstyCurve = new THREE.CatmullRomCurve3([thirstyBase, thirstyArc, thirstyTop]);
+    const thirstyStemMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(thirstyCurve, 20, 0.03, 8, false),
+      thirstyStemMat
+    );
+    bouquetGroup.add(thirstyStemMesh);
+
+    const thirstyRose = buildRose(thirstyIndex, true);
+    thirstyRose.root.position.copy(thirstyTop);
+    thirstyRose.root.rotation.y = 0.68;
+    thirstyRose.root.rotation.x = 1.48;
+    thirstyRose.baseRotX = 1.48;
+    thirstyRose.baseRotZ = -0.18;
+    thirstyRose.phase = 4.2;
+
+    bouquetGroup.add(thirstyRose.root);
+    thirstyRose.root.traverse((child) => {
+      if (child.isMesh && child.userData.roseIndex !== undefined) {
+        clickableMeshes.push(child);
+      }
+    });
+    roses.push(thirstyRose);
+
+    // Satin Ribbon Wrap & Bow
+    const ribbonMat = new THREE.MeshPhysicalMaterial({
+      color: 0x4f0915,
+      roughness: 0.36,
+      metalness: 0.08,
+      sheen: 0.9,
+      sheenColor: new THREE.Color(0xc42b45)
+    });
+
+    const wrapBand = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.35, 0.42, 24, 1, true),
+      ribbonMat
+    );
+    wrapBand.position.set(0, 0.32, 0);
+    bouquetGroup.add(wrapBand);
+
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 14), ribbonMat);
+    knot.position.set(0, 0.32, 0.35);
+    bouquetGroup.add(knot);
+
+    [-1, 1].forEach((dir) => {
+      const loop = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.035, 10, 24), ribbonMat);
+      loop.position.set(dir * 0.14, 0.32, 0.36);
+      loop.rotation.y = dir * 0.35;
+      loop.rotation.z = dir * 0.25;
+      bouquetGroup.add(loop);
+    });
+
+    /**
+     * =========================================================================
+     * 5. FLOATING GOLDEN EMBERS & CINEMATIC SINGLE-DROP WATER ANIMATION
+     * =========================================================================
+     */
+    const emberCount = 85;
+    const emberPositions = new Float32Array(emberCount * 3);
+    for (let i = 0; i < emberCount; i++) {
+      emberPositions[i * 3] = (Math.random() - 0.5) * 9;
+      emberPositions[i * 3 + 1] = Math.random() * 5.5 - 0.5;
+      emberPositions[i * 3 + 2] = (Math.random() - 0.5) * 9;
+    }
+    const emberGeom = new THREE.BufferGeometry();
+    emberGeom.setAttribute('position', new THREE.BufferAttribute(emberPositions, 3));
+    const emberMat = new THREE.PointsMaterial({
+      color: 0xe2be86,
+      size: 0.038,
+      transparent: true,
+      opacity: 0.48
+    });
+    const embers = new THREE.Points(emberGeom, emberMat);
+    scene.add(embers);
+
+    // Sculpted Teardrop Geometry for the Single Water Drop
+    function createTeardropGeometry() {
+      const points = [];
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps; // 0 = bottom rounded belly, 1 = tapered top tip
+        const radius = Math.sin(t * Math.PI) * Math.pow(1 - t, 0.45) * 0.042;
+        const y = (t - 0.35) * 0.11;
+        points.push(new THREE.Vector2(Math.max(0.0005, radius), y));
+      }
+      const geom = new THREE.LatheGeometry(points, 18);
+      geom.computeVertexNormals();
+      return geom;
+    }
+
+    const teardropGeom = createTeardropGeometry();
+    const activeSingleDrops = [];
+    const activeSplashes = [];
+    const persistentBeads = [];
+
+    function triggerSingleWaterDrop() {
+      const worldHeadPos = new THREE.Vector3();
+      thirstyRose.head.getWorldPosition(worldHeadPos);
+
+      // Single, luminous 3D teardrop descending directly onto the bowed petals
+      const dropGroup = new THREE.Group();
+      const dropMesh = new THREE.Mesh(teardropGeom, dewMat);
+      dropGroup.add(dropMesh);
+
+      // Subtle soft cool-blue aura around the falling drop so it reads clearly
+      const dropGlow = new THREE.PointLight(0xa8e0ff, 2.2, 1.4);
+      dropGroup.add(dropGlow);
+
+      const startY = worldHeadPos.y + 0.85;
+      const impactY = worldHeadPos.y + 0.06;
+
+      dropGroup.position.set(worldHeadPos.x, startY, worldHeadPos.z + 0.04);
+      scene.add(dropGroup);
+
+      activeSingleDrops.push({
+        group: dropGroup,
+        mesh: dropMesh,
+        light: dropGlow,
+        vy: -0.008,
+        impactY,
+        worldHeadPos: worldHeadPos.clone()
+      });
+    }
+
+    function spawnSplashAndBead(impactPos) {
+      // Expanding translucent water ripple ring on impact
+      const ringGeom = new THREE.RingGeometry(0.02, 0.036, 28);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xc8ecff,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide
+      });
+      const ring = new THREE.Mesh(ringGeom, ringMat);
+      ring.position.copy(impactPos);
+      ring.rotation.x = -Math.PI * 0.38;
+      ring.rotation.z = 0.25;
+      scene.add(ring);
+
+      // Tiny micro-mist droplets scattering softly on impact
+      const mist = [];
+      for (let m = 0; m < 6; m++) {
+        const angle = (m / 6) * Math.PI * 2 + Math.random() * 0.4;
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), dewMat);
+        bead.position.copy(impactPos);
+        scene.add(bead);
+        mist.push({
+          mesh: bead,
+          vx: Math.cos(angle) * 0.014,
+          vy: 0.018 + Math.random() * 0.01,
+          vz: Math.sin(angle) * 0.014
+        });
+      }
+
+      activeSplashes.push({
+        ring,
+        ringMat,
+        mist,
+        age: 0,
+        maxAge: 0.75
+      });
+
+      // Gentle physical tremble when the droplet lands on the petals
+      thirstyRose.trembleTime = 0.85;
+
+      // Leave a clinging water bead on the bowed petals (cap at 24 beads)
+      if (persistentBeads.length < 24) {
+        const bead = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 10), dewMat);
+        bead.position.set(
+          (Math.random() - 0.5) * 0.28,
+          0.08 + Math.random() * 0.18,
+          0.14 + Math.random() * 0.15
+        );
+        thirstyRose.head.add(bead);
+        persistentBeads.push(bead);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 6. INTERACTION, HOVER READ/UNREAD BADGE, PROGRESS & MODAL CONTROLLER
+     * =========================================================================
+     */
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    const progressPill = document.getElementById('progress-pill');
+    const progressDot = document.getElementById('progress-dot');
+    const progressText = document.getElementById('progress-text');
+    const hintText = document.getElementById('hint-text');
+    const hoverBadge = document.getElementById('hover-badge');
+    const silentPulse = document.getElementById('silent-pulse');
+
+    const modalBackdrop = document.getElementById('modal-backdrop');
+    const letterCard = document.getElementById('letter-card');
+    const cardEyebrow = document.getElementById('card-eyebrow');
+    const cardTitle = document.getElementById('card-title');
+    const cardBody = document.getElementById('card-body');
+    const btnWater = document.getElementById('btn-water');
+    const waterCounter = document.getElementById('water-counter');
+    const btnClose = document.getElementById('btn-close');
+
+    let readCount = 0;
+    let allEighteenRead = false;
+    let waterDropCount = 0;
+    let hoveredIndex = -1;
+
+    let desiredCamPos = defaultCamPos.clone();
+    let desiredTarget = defaultTarget.clone();
+    let isCameraGliding = false;
+
+    let downX = 0;
+    let downY = 0;
+
+    function updateHoverStatus(index) {
+      if (index === -1 || modalBackdrop.classList.contains('open')) {
+        hoverBadge.style.opacity = '0';
+        container.style.cursor = 'grab';
+        return;
+      }
+
+      const roseObj = roses[index];
+      const msg = ROSE_MESSAGES[index];
+
+      // Keep the 19th rose completely silent on hover until all 18 are read
+      if (msg.isThirsty && !allEighteenRead) {
+        hoverBadge.style.opacity = '0';
+        container.style.cursor = 'pointer';
+        return;
+      }
+
+      container.style.cursor = 'pointer';
+      if (msg.isThirsty && allEighteenRead) {
+        hoverBadge.textContent = `${msg.eyebrow} · Quiet`;
+      } else if (roseObj.read) {
+        hoverBadge.textContent = `${msg.eyebrow} · Read — tap to revisit`;
+      } else {
+        hoverBadge.textContent = `${msg.eyebrow} · Unread`;
+      }
+      hoverBadge.style.opacity = '1';
+    }
+
+    renderer.domElement.addEventListener('pointermove', (e) => {
+      if (modalBackdrop.classList.contains('open')) return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      const nextIndex = hits.length > 0 ? hits[0].object.userData.roseIndex : -1;
+
+      if (nextIndex !== hoveredIndex) {
+        hoveredIndex = nextIndex;
+        updateHoverStatus(hoveredIndex);
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downX = e.clientX;
+      downY = e.clientY;
+      isCameraGliding = false;
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      const moveDist = Math.hypot(e.clientX - downX, e.clientY - downY);
+      if (moveDist > 7) return;
+
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      if (hits.length === 0) return;
+
+      const selectedIndex = hits[0].object.userData.roseIndex;
+      if (selectedIndex === undefined) return;
+
+      handleRoseTap(selectedIndex);
+    });
+
+    function focusCameraOnRose(roseObj, distance = 3.4) {
+      const roseWorldPos = new THREE.Vector3();
+      roseObj.head.getWorldPosition(roseWorldPos);
+      const offsetDir = roseWorldPos.clone().sub(new THREE.Vector3(0, 1.2, 0)).normalize();
+      if (offsetDir.lengthSq() < 0.01) offsetDir.set(0, 0.3, 1);
+
+      desiredTarget.copy(roseWorldPos);
+      desiredCamPos.copy(roseWorldPos).addScaledVector(offsetDir, distance);
+      desiredCamPos.y = Math.max(desiredCamPos.y, 1.45);
+      isCameraGliding = true;
+    }
+
+    function handleRoseTap(index) {
+      const roseObj = roses[index];
+      const msg = ROSE_MESSAGES[index];
+
+      focusCameraOnRose(roseObj, 3.4);
+
+      // Silent lock on 19th rose until all 18 red roses have been read
+      if (msg.isThirsty && !allEighteenRead) {
+        roseObj.trembleTime = 1.0;
+        silentPulse.classList.add('show');
+        clearTimeout(silentPulse._timer);
+        silentPulse._timer = setTimeout(() => {
+          silentPulse.classList.remove('show');
+        }, 1250);
+        return;
+      }
+
+      // Mark red rose as read with golden halo, starlight glint, and warm sheen
+      if (!msg.isThirsty && !roseObj.read) {
+        roseObj.read = true;
+        roseObj.material.color.setHex(0xbd1e38);
+        roseObj.material.emissive.setHex(0x52141c);
+        roseObj.material.sheenColor.setHex(0xffe0a8);
+        roseObj.haloSprite.material.opacity = 0.72;
+        roseObj.glintMesh.material.opacity = 0.92;
+        readCount++;
+        updateProgress();
+      }
+
+      hoverBadge.style.opacity = '0';
+      openReflectionModal(msg);
+    }
+
+    function updateProgress() {
+      progressText.textContent = `${readCount} / 18 Read`;
+      if (readCount >= 18 && !allEighteenRead) {
+        allEighteenRead = true;
+        progressPill.classList.remove('border-[#e2be86]/25', 'text-[#b8a8a2]');
+        progressPill.classList.add('border-[#e2be86]/65', 'text-[#e2be86]', 'shadow-[0_0_22px_rgba(226,190,134,0.16)]');
+        progressDot.classList.remove('bg-[#c8233c]', 'shadow-[0_0_8px_#c8233c]');
+        progressDot.classList.add('bg-[#e2be86]', 'shadow-[0_0_10px_#e2be86]');
+        progressText.textContent = `18 / 18 Read`;
+        hintText.textContent = "One quiet rose remains.";
+      }
+    }
+
+    function openReflectionModal(msg) {
+      cardEyebrow.textContent = msg.eyebrow;
+      cardTitle.textContent = msg.title;
+      cardBody.textContent = msg.body;
+
+      if (msg.isThirsty) {
+        letterCard.classList.add('thirsty-theme');
+        btnWater.style.display = 'inline-flex';
+        waterCounter.style.display = 'block';
+        updateWaterText();
+      } else {
+        letterCard.classList.remove('thirsty-theme');
+        btnWater.style.display = 'none';
+        waterCounter.style.display = 'none';
+      }
+
+      modalBackdrop.classList.add('open');
+    }
+
+    function updateWaterText() {
+      if (waterDropCount === 0) {
+        waterCounter.textContent = "";
+      } else if (waterDropCount === 1) {
+        waterCounter.textContent = "1 drop offered — its petals glisten, though its head stays bowed.";
+      } else {
+        waterCounter.textContent = `${waterDropCount} drops offered — it holds every drop, still waiting.`;
+      }
+    }
+
+    // Pressing "Offer a drop of water":
+    // 1. Increments the persistent drop count
+    // 2. Immediately closes the message modal so she watches the drop fall
+    // 3. Keeps the camera focused closely on the 19th bowed rose
+    // 4. Animates a single glistening 3D teardrop falling onto the flower
+    btnWater.addEventListener('click', () => {
+      waterDropCount++;
+      updateWaterText();
+
+      modalBackdrop.classList.remove('open');
+      focusCameraOnRose(thirstyRose, 2.85);
+      triggerSingleWaterDrop();
+    });
+
+    function closeModal() {
+      modalBackdrop.classList.remove('open');
+      desiredCamPos.copy(defaultCamPos);
+      desiredTarget.copy(defaultTarget);
+      isCameraGliding = true;
+    }
+
+    btnClose.addEventListener('click', closeModal);
+    modalBackdrop.addEventListener('click', (e) => {
+      if (e.target === modalBackdrop) closeModal();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    /**
+     * =========================================================================
+     * 7. ANIMATION LOOP
+     * =========================================================================
+     */
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      roses.forEach((r) => {
+        const swayX = Math.sin(elapsed * 1.15 + r.phase) * 0.024;
+        const swayZ = Math.cos(elapsed * 0.95 + r.phase) * 0.022;
+
+        let tremble = 0;
+        if (r.trembleTime > 0) {
+          r.trembleTime = Math.max(0, r.trembleTime - dt * 1.45);
+          tremble = Math.sin(elapsed * 42) * 0.055 * r.trembleTime;
+        }
+
+        r.root.rotation.x = r.baseRotX + swayX;
+        r.root.rotation.z = r.baseRotZ + swayZ + tremble;
+
+        // Gentle breathing pulse on read red roses' golden halo & starlight glint
+        // (19th thirsty rose NEVER turns golden)
+        if (r.read && !r.isThirsty) {
+          const shimmer = 0.5 + 0.5 * Math.sin(elapsed * 2.2 + r.phase);
+          r.haloSprite.material.opacity = 0.52 + shimmer * 0.28;
+          const haloScale = 0.88 + shimmer * 0.16;
+          r.haloSprite.scale.set(haloScale, haloScale, 1);
+          r.glintMesh.rotation.y = elapsed * 1.8 + r.phase;
+          r.glintMesh.position.y = 0.34 + Math.sin(elapsed * 2.4 + r.phase) * 0.02;
+        }
+      });
+
+      // Float ambient golden dust motes
+      const posArr = emberGeom.attributes.position.array;
+      for (let i = 0; i < emberCount; i++) {
+        posArr[i * 3 + 1] += dt * 0.14;
+        if (posArr[i * 3 + 1] > 4.8) posArr[i * 3 + 1] = -0.6;
+      }
+      emberGeom.attributes.position.needsUpdate = true;
+
+      // Animate single falling teardrop(s) onto the 19th bowed rose
+      for (let i = activeSingleDrops.length - 1; i >= 0; i--) {
+        const d = activeSingleDrops[i];
+        d.group.position.y += d.vy;
+        d.vy -= 0.00055; // Smooth natural gravity acceleration
+
+        // Subtle elongation as the droplet accelerates downward
+        const stretch = Math.min(1.45, 1 + Math.abs(d.vy) * 10);
+        d.mesh.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
+
+        if (d.group.position.y <= d.impactY) {
+          const impactPoint = new THREE.Vector3(
+            d.group.position.x,
+            d.impactY,
+            d.group.position.z
+          );
+          scene.remove(d.group);
+          activeSingleDrops.splice(i, 1);
+          spawnSplashAndBead(impactPoint);
+        }
+      }
+
+      // Animate impact splash ripple & micro-mist
+      for (let i = activeSplashes.length - 1; i >= 0; i--) {
+        const s = activeSplashes[i];
+        s.age += dt;
+        const progress = s.age / s.maxAge;
+
+        const scale = 1 + progress * 5.2;
+        s.ring.scale.set(scale, scale, 1);
+        s.ringMat.opacity = Math.max(0, 0.85 * (1 - progress));
+
+        s.mist.forEach((m) => {
+          m.mesh.position.x += m.vx;
+          m.mesh.position.y += m.vy;
+          m.mesh.position.z += m.vz;
+          m.vy -= 0.0014;
+          const fadeScale = Math.max(0.01, 1 - progress);
+          m.mesh.scale.setScalar(fadeScale);
+        });
+
+        if (s.age >= s.maxAge) {
+          scene.remove(s.ring);
+          s.ring.geometry.dispose();
+          s.ringMat.dispose();
+          s.mist.forEach((m) => scene.remove(m.mesh));
+          activeSplashes.splice(i, 1);
+        }
+      }
+
+      // Smooth camera glide
+      if (isCameraGliding) {
+        camera.position.lerp(desiredCamPos, 0.055);
+        controls.target.lerp(desiredTarget, 0.065);
+        if (
+          camera.position.distanceTo(desiredCamPos) < 0.03 &&
+          controls.target.distanceTo(desiredTarget) < 0.03
+        ) {
+          isCameraGliding = false;
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
